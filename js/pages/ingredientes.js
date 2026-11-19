@@ -27,7 +27,7 @@ function mostrarIngredientes() {
   document.getElementById("tabela-ingredientes").innerHTML = linhas;
 }
 
-function cadastrarIngrediente(evento) {
+async function cadastrarIngrediente(evento) {
   evento.preventDefault(); // Evita recarregar a página ao enviar o formulário.
   const ingrediente = {
     id: gerarIdentificador(),
@@ -44,7 +44,7 @@ function cadastrarIngrediente(evento) {
     return;
   }
   dados.ingredientes.push(ingrediente);
-  if (!salvarDados()) {
+  if (!(await salvarDados())) {
     return;
   }
   mostrarIngredientes();

@@ -33,7 +33,7 @@ function mostrarVendas() {
   document.getElementById("vendas-margem").textContent = formatarPorcentagem(totais.margem);
 }
 
-function registrarVenda(evento) {
+async function registrarVenda(evento) {
   evento.preventDefault();
   const receita = buscarReceita(seletorReceitaVenda.value);
   const quantidade = Number(document.getElementById("venda-quantidade").value);
@@ -60,7 +60,7 @@ function registrarVenda(evento) {
     lucro: arredondarDinheiro(total - custo)
   });
   // O desconto de ingredientes acontece na Produção, evitando descontar duas vezes.
-  if (salvarDados()) {
+  if (await salvarDados()) {
     formularioVenda.reset();
     document.getElementById("venda-data").value = obterDataAtual();
     preencherPrecoVenda();

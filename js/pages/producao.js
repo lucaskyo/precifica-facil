@@ -37,7 +37,7 @@ function mostrarProducao() {
   return resultado;
 }
 
-function registrarProducao() {
+async function registrarProducao() {
   // Recalcula ao clicar: não usa um resultado antigo se o número de lotes mudar.
   const resultado = mostrarProducao();
   if (!formularioProducao.reportValidity() || !resultado.valido || !resultado.suficiente) {
@@ -57,7 +57,7 @@ function registrarProducao() {
     lotes: lotes,
     quantidadeProduzida: receita.rendimento * lotes
   });
-  if (salvarDados()) {
+  if (await salvarDados()) {
     mostrarProducao();
     mostrarMensagem("Produção registrada e ingredientes descontados do estoque!");
   }

@@ -27,7 +27,7 @@ function mostrarCompras() {
   document.getElementById("tabela-compras").innerHTML = linhas || mostrarTabelaVazia(5, "Nenhuma compra registrada.");
 }
 
-function registrarCompra(evento) {
+async function registrarCompra(evento) {
   evento.preventDefault();
   const ingrediente = buscarIngrediente(seletorIngredienteCompra.value);
   const quantidade = Number(document.getElementById("compra-quantidade").value);
@@ -48,7 +48,7 @@ function registrarCompra(evento) {
   ingrediente.estoque = Number((ingrediente.estoque + quantidade).toFixed(6));
   ingrediente.precoUnitario = precoTotal / quantidade;
 
-  if (!salvarDados()) {
+  if (!(await salvarDados())) {
     return;
   }
   formularioCompra.reset();

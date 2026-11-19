@@ -98,7 +98,7 @@ function removerIngrediente(evento) {
   mostrarPrecificacao();
 }
 
-function salvarReceita(evento) {
+async function salvarReceita(evento) {
   evento.preventDefault();
   if (somenteLeitura) {
     return;
@@ -140,7 +140,7 @@ function salvarReceita(evento) {
   } else {
     dados.receitas.unshift(receita);
   }
-  if (salvarDados()) {
+  if (await salvarDados()) {
     window.location.href = "receitas.html";
   }
 }

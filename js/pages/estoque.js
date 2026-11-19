@@ -39,7 +39,7 @@ function preencherQuantidadeAtual() {
   }
 }
 
-function ajustarEstoque(evento) {
+async function ajustarEstoque(evento) {
   evento.preventDefault();
   const ingrediente = buscarIngrediente(seletorAjuste.value);
   const quantidade = Number(document.getElementById("ajuste-quantidade").value);
@@ -48,7 +48,7 @@ function ajustarEstoque(evento) {
     return;
   }
   ingrediente.estoque = quantidade;
-  if (salvarDados()) {
+  if (await salvarDados()) {
     mostrarEstoque();
     modalEstoque.close();
     mostrarMensagem("Estoque ajustado com sucesso!");

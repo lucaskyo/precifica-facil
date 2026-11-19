@@ -1,12 +1,7 @@
 /*
- * Dados e armazenamento do protótipo.
- * localStorage guarda textos no navegador. JSON.stringify transforma o objeto
- * em texto; JSON.parse transforma o texto de volta em um objeto JavaScript.
- * A mesma chave permite compartilhar os cadastros entre todas as páginas.
+ * Dados carregados exclusivamente pela API PostgreSQL.
  */
-const CHAVE_DADOS = "precificaFacil.dados.v1";
 let erroAoCarregarDados = "";
-let conteudoArmazenadoAnterior = null;
 
 function criarDadosIniciais() {
   // Exemplos de 2024 trazidos dos arquivos enviados. Não são registros atuais.
@@ -455,46 +450,103 @@ function criarDadosIniciais() {
   };
 }
 
-function carregarDados() {
-  try {
-    const textoSalvo = localStorage.getItem(CHAVE_DADOS);
-    conteudoArmazenadoAnterior = textoSalvo;
-    if (textoSalvo === null) {
-      return criarDadosIniciais();
+const API_BASE_URL = window.location.port === "5500"
+  ? "http://127.0.0.1:3001"
+  : "";
+
+let dados = { ingredientes: [], receitas: [], compras: [], vendas: [], producoes: [] };
+let ultimaVersaoDados = JSON.stringify(dados);
+const CHAVE_DADOS_LEGADOS = "precificaFacil.dados.v1";
+
+window.addEventListener("dados-carregados", function () {
+  const atualizadores = [
+    "mostrarIndicadoresInicio",
+    "mostrarAlertasInicio",
+    "mostrarAtividadesInicio",
+    "mostrarLinhasIngredientes",
+    "mostrarPrecificacao",
+    "mostrarReceitas",
+    "mostrarIngredientes",
+    "mostrarCompras",
+    "mostrarEstoque",
+    "mostrarProducao",
+    "mostrarVendas",
+    "mostrarHistorico",
+    "mostrarResumoMensal"
+  ];
+  for (const nome of atualizadores) {
+    if (typeof window[nome] === "function") {
+      window[nome]();
     }
-    const dadosSalvos = JSON.parse(textoSalvo);
+  }
+});
+
+async function carregarDadosDoBanco() {
+  try {
+    erroAoCarregarDados = "";
+    const resposta = await fetch(API_BASE_URL + "/api/data");
+    if (!resposta.ok) {
+      throw new Error("Não foi possível consultar o banco de dados.");
+    }
+    const dadosSalvos = await resposta.json();
     const listas = ["ingredientes", "receitas", "compras", "vendas", "producoes"];
     for (const nome of listas) {
       if (!dadosSalvos || !Array.isArray(dadosSalvos[nome])) {
         throw new Error("Formato dos dados inválido.");
       }
     }
-    return dadosSalvos;
+    dados = dadosSalvos;
+
+    const bancoEstaVazio = listas.every(function (nome) {
+      return dados[nome].length === 0;
+    });
+    if (bancoEstaVazio) {
+      const textoLegado = localStorage.getItem(CHAVE_DADOS_LEGADOS);
+      if (textoLegado) {
+        const dadosLegados = JSON.parse(textoLegado);
+        if (listas.every(function (nome) { return Array.isArray(dadosLegados[nome]); })) {
+          const respostaMigracao = await fetch(API_BASE_URL + "/api/data", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: textoLegado
+          });
+          if (!respostaMigracao.ok) {
+            throw new Error("Não foi possível migrar os dados existentes para o banco.");
+          }
+          dados = dadosLegados;
+        }
+      }
+    }
+
+    localStorage.removeItem(CHAVE_DADOS_LEGADOS);
+    ultimaVersaoDados = JSON.stringify(dados);
   } catch (erro) {
-    // Não sobrescreve dados que não conseguimos ler.
-    erroAoCarregarDados = "Não foi possível ler os dados. Verifique o armazenamento do navegador e recarregue a página.";
-    return { ingredientes: [], receitas: [], compras: [], vendas: [], producoes: [] };
+    dados = { ingredientes: [], receitas: [], compras: [], vendas: [], producoes: [] };
+    ultimaVersaoDados = JSON.stringify(dados);
+    erroAoCarregarDados = "Não foi possível conectar ao banco de dados. Verifique a API e tente novamente.";
   }
+  window.dispatchEvent(new Event("dados-carregados"));
 }
 
-let dados = carregarDados();
-let ultimaVersaoDados = JSON.stringify(dados);
+const dadosProntos = carregarDadosDoBanco();
 
-function salvarDados() {
+async function salvarDados() {
   try {
     if (erroAoCarregarDados) {
       throw new Error(erroAoCarregarDados);
     }
-    if (localStorage.getItem(CHAVE_DADOS) !== conteudoArmazenadoAnterior) {
-      throw new Error("Os dados mudaram em outra aba. Recarregue esta página antes de salvar.");
+    const resposta = await fetch(API_BASE_URL + "/api/data", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(dados)
+    });
+    if (!resposta.ok) {
+      const corpo = await resposta.json().catch(() => ({}));
+      throw new Error(corpo.error || "Não foi possível salvar no banco de dados.");
     }
-    const texto = JSON.stringify(dados);
-    localStorage.setItem(CHAVE_DADOS, texto);
-    conteudoArmazenadoAnterior = texto;
-    ultimaVersaoDados = texto;
+    ultimaVersaoDados = JSON.stringify(dados);
     return true;
   } catch (erro) {
-    // Desfaz somente a mudança em memória e mantém os campos do formulário.
     dados = JSON.parse(ultimaVersaoDados);
     mostrarMensagem("Não foi possível salvar. " + erro.message, true);
     return false;

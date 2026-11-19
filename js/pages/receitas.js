@@ -34,7 +34,7 @@ function mostrarReceitas() {
   listaReceitas.innerHTML = cartoes || '<p class="estado-vazio">Nenhuma receita encontrada.</p>';
 }
 
-function excluirReceita(evento) {
+async function excluirReceita(evento) {
   const botao = evento.target.closest("[data-excluir-receita]");
   if (!botao) {
     return;
@@ -46,7 +46,7 @@ function excluirReceita(evento) {
   dados.receitas = dados.receitas.filter(function (item) {
     return item.id !== receita.id;
   });
-  if (salvarDados()) {
+  if (await salvarDados()) {
     mostrarReceitas();
     mostrarMensagem("Receita excluída.");
   }

@@ -3,6 +3,9 @@
 ![HTML5](https://img.shields.io/badge/html5-%23E34F26.svg?style=for-the-badge&logo=html5&logoColor=white)
 ![CSS](https://img.shields.io/badge/css-%23663399.svg?style=for-the-badge&logo=css&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/javascript-%23323330.svg?style=for-the-badge&logo=javascript&logoColor=%23F7DF1E)
+![NodeJS](https://img.shields.io/badge/node.js-%236DA55F.svg?style=for-the-badge&logo=node.js&logoColor=white)
+![Postgres](https://img.shields.io/badge/postgres-%23316192.svg?style=for-the-badge&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?style=for-the-badge&logo=docker&logoColor=white)
 
 [Leia este README em português](#português)
 
@@ -16,7 +19,7 @@ Complete web system for bakery management: manage recipes, ingredients, inventor
 - Inventory Validation: Automatically check whether there are enough ingredients in inventory to produce recipes.
 - Sales History: Complete sales records with search tools, advanced filters, and pagination.
 - Monthly Summary: Consolidated indicators, weekly progress, best-selling product ranking, and sales report export.
-- Data persistence in the browser using `localStorage`.
+- Persistence in PostgreSQL through the backend API.
 - Light and dark theme switching, with the preference saved in the browser and support for the system preference.
 
 ## 📁 Project structure
@@ -65,11 +68,33 @@ Complete web system for bakery management: manage recipes, ingredients, inventor
 
 ## Data storage
 
-Data is stored locally in the browser through `localStorage`. It is not sent to a server or shared externally.
-
-To clear the registered data, open the browser's developer tools and remove the site's local storage.
+Business data is stored in PostgreSQL through the backend API. The browser does not persist or read the application records from `localStorage`.
 
 > The initial data is for demonstration purposes. Check ingredients, costs, recipes, and prices before using the values for real-world purposes.
+
+## API and PostgreSQL
+
+The project includes a Node.js API integrated with PostgreSQL in `backend/`. The frontend loads and saves business data through the API.
+
+```text
+backend/
+├── migrations/       # Table structure
+├── src/app.js        # HTTP routes
+├── src/db/pool.js    # PostgreSQL connection
+├── src/scripts/      # Migration and demonstration data
+└── test/app.test.js  # Isolated HTTP tests
+```
+
+To configure:
+
+1. Copy `backend/.env.example` to `backend/.env`.
+2. Set `DATABASE_URL` and `CORS_ORIGIN`.
+3. Install dependencies with `cd backend && npm install`.
+4. Run `npm run migrate`.
+5. Optionally run `npm run seed`.
+6. Start the API with `npm run dev`.
+
+The API exposes `/api/health`, `/api/data`, ingredient and recipe CRUD operations, and transactional purchase, production, and sales records.
 
 ---
 
@@ -87,7 +112,7 @@ Sistema web completo para gestão de confeitarias: Controle de receitas, insumos
 - Validação de Estoque: Verificação automática se há ingredientes suficientes em estoque para a produção das receitas.
 - Histórico de Vendas: Registro completo de vendas com ferramentas de busca, filtros avançados e paginação.
 - Resumo Mensal: Indicadores consolidados, evolução semanal, ranking de produtos mais vendidos e exportação de relatórios de vendas.
-- Persistência dos dados no navegador usando `localStorage`.
+- Persistência dos dados em PostgreSQL por meio da API backend.
 - Alternância entre tema claro e escuro, com preferência salva no navegador e suporte à preferência do sistema.
 
 ## 📁 Estrutura do projeto
@@ -136,8 +161,30 @@ Sistema web completo para gestão de confeitarias: Controle de receitas, insumos
 
 ## Armazenamento dos dados
 
-Os dados são armazenados localmente no navegador por meio do `localStorage`. Eles não são enviados para um servidor ou compartilhados externamente.
-
-Para limpar os dados cadastrados, acesse as ferramentas de desenvolvedor do navegador e remova o armazenamento local do site.
+Os dados comerciais são armazenados no PostgreSQL por meio da API backend. O navegador não persiste nem lê os registros da aplicação pelo `localStorage`.
 
 > Os dados iniciais são demonstrativos. Confira ingredientes, custos, receitas e preços antes de utilizar os valores para fins reais.
+
+## API e PostgreSQL
+
+O projeto inclui uma API Node.js integrada ao PostgreSQL em `backend/`. O frontend carrega e salva os dados comerciais pela API.
+
+```text
+backend/
+├── migrations/       # Estrutura das tabelas
+├── src/app.js        # Rotas HTTP
+├── src/db/pool.js    # Conexao PostgreSQL
+├── src/scripts/       # Migracao e dados demonstrativos
+└── test/app.test.js  # Testes HTTP isolados
+```
+
+Para configurar:
+
+1. Copie `backend/.env.example` para `backend/.env`.
+2. Informe `DATABASE_URL` e `CORS_ORIGIN`.
+3. Instale as dependencias com `cd backend && npm install`.
+4. Execute `npm run migrate`.
+5. Opcionalmente execute `npm run seed`.
+6. Inicie a API com `npm run dev`.
+
+A API expõe `/api/health`, `/api/data`, CRUD de ingredientes e receitas e registros transacionais de compras, producoes e vendas.
