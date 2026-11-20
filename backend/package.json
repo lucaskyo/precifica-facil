@@ -7,6 +7,7 @@
     "start": "node src/server.js",
     "migrate": "node src/scripts/migrate.js",
     "seed": "node src/scripts/seed.js",
+    "reset": "node src/scripts/reset.js",
     "test": "node --test"
   },
   "dependencies": {

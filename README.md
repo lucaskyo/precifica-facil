@@ -93,6 +93,7 @@ To configure:
 4. Run `npm run migrate`.
 5. Optionally run `npm run seed`.
 6. Start the API with `npm run dev`.
+7. To remove all application data without deleting the tables, run `npm run reset -- --confirm=apagar-tudo`.
 
 The API exposes `/api/health`, `/api/data`, ingredient and recipe CRUD operations, and transactional purchase, production, and sales records.
 
@@ -186,5 +187,6 @@ Para configurar:
 4. Execute `npm run migrate`.
 5. Opcionalmente execute `npm run seed`.
 6. Inicie a API com `npm run dev`.
+7. Para apagar todos os dados mantendo as tabelas, execute `npm run reset -- --confirm=apagar-tudo`.
 
 A API expõe `/api/health`, `/api/data`, CRUD de ingredientes e receitas e registros transacionais de compras, producoes e vendas.
