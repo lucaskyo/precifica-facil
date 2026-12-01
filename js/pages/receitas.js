@@ -43,12 +43,17 @@ async function excluirReceita(evento) {
   if (!receita || !window.confirm('Excluir a receita "' + receita.nome + '"? As vendas anteriores serão mantidas.')) {
     return;
   }
-  dados.receitas = dados.receitas.filter(function (item) {
-    return item.id !== receita.id;
-  });
-  if (await salvarDados()) {
+  try {
+    await requisitarApi("/api/receitas/" + encodeURIComponent(receita.id), {
+      method: "DELETE"
+    });
+    dados.receitas = dados.receitas.filter(function (item) {
+      return item.id !== receita.id;
+    });
     mostrarReceitas();
     mostrarMensagem("Receita excluída.");
+  } catch (erro) {
+    mostrarMensagem("Não foi possível excluir a receita. " + erro.message, true);
   }
 }
 

@@ -47,19 +47,25 @@ async function registrarProducao() {
   const receita = buscarReceita(seletorReceitaProducao.value);
   const lotes = Number(campoLotes.value);
 
-  for (const item of resultado.itens) {
-    const restante = item.ingrediente.estoque - item.quantidade;
-    item.ingrediente.estoque = Math.max(0, Number(restante.toFixed(6)));
-  }
-  dados.producoes.unshift({
-    data: obterDataAtual(),
-    receita: receita.nome,
-    lotes: lotes,
-    quantidadeProduzida: receita.rendimento * lotes
-  });
-  if (await salvarDados()) {
+  try {
+    const salvo = await requisitarApi("/api/producoes", {
+      method: "POST",
+      body: {
+        receitaId: receita.id,
+        lotes,
+        data: obterDataAtual()
+      }
+    });
+    for (const item of salvo.ingredientes) {
+      const ingrediente = buscarIngrediente(item.id);
+      if (ingrediente) {
+        ingrediente.estoque = item.estoque;
+      }
+    }
     mostrarProducao();
     mostrarMensagem("Produção registrada e ingredientes descontados do estoque!");
+  } catch (erro) {
+    mostrarMensagem("Não foi possível registrar a produção. " + erro.message, true);
   }
 }
 
@@ -71,4 +77,7 @@ formularioProducao.addEventListener("submit", function (evento) {
   mostrarProducao();
 });
 botaoRegistrarProducao.addEventListener("click", registrarProducao);
-mostrarProducao();
+dadosProntos.then(function () {
+  preencherReceitas(seletorReceitaProducao);
+  mostrarProducao();
+});

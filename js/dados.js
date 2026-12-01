@@ -455,24 +455,15 @@ const API_BASE_URL = window.location.port === "5500"
   : "";
 
 let dados = { ingredientes: [], receitas: [], compras: [], vendas: [], producoes: [] };
-let ultimaVersaoDados = JSON.stringify(dados);
 const CHAVE_DADOS_LEGADOS = "precificaFacil.dados.v1";
 
 window.addEventListener("dados-carregados", function () {
   const atualizadores = [
-    "mostrarIndicadoresInicio",
-    "mostrarAlertasInicio",
-    "mostrarAtividadesInicio",
     "mostrarLinhasIngredientes",
     "mostrarPrecificacao",
     "mostrarReceitas",
     "mostrarIngredientes",
-    "mostrarCompras",
     "mostrarEstoque",
-    "mostrarProducao",
-    "mostrarVendas",
-    "mostrarHistorico",
-    "mostrarResumoMensal"
   ];
   for (const nome of atualizadores) {
     if (typeof window[nome] === "function") {
@@ -497,10 +488,7 @@ async function carregarDadosDoBanco() {
     }
     dados = dadosSalvos;
 
-    const bancoEstaVazio = listas.every(function (nome) {
-      return dados[nome].length === 0;
-    });
-    if (bancoEstaVazio) {
+    if (dadosSalvos.bancoVazio === true) {
       const textoLegado = localStorage.getItem(CHAVE_DADOS_LEGADOS);
       if (textoLegado) {
         const dadosLegados = JSON.parse(textoLegado);
@@ -519,10 +507,8 @@ async function carregarDadosDoBanco() {
     }
 
     localStorage.removeItem(CHAVE_DADOS_LEGADOS);
-    ultimaVersaoDados = JSON.stringify(dados);
   } catch (erro) {
     dados = { ingredientes: [], receitas: [], compras: [], vendas: [], producoes: [] };
-    ultimaVersaoDados = JSON.stringify(dados);
     erroAoCarregarDados = "Não foi possível conectar ao banco de dados. Verifique a API e tente novamente.";
   }
   window.dispatchEvent(new Event("dados-carregados"));
@@ -530,25 +516,39 @@ async function carregarDadosDoBanco() {
 
 const dadosProntos = carregarDadosDoBanco();
 
-async function salvarDados() {
-  try {
-    if (erroAoCarregarDados) {
-      throw new Error(erroAoCarregarDados);
-    }
-    const resposta = await fetch(API_BASE_URL + "/api/data", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(dados)
-    });
-    if (!resposta.ok) {
-      const corpo = await resposta.json().catch(() => ({}));
-      throw new Error(corpo.error || "Não foi possível salvar no banco de dados.");
-    }
-    ultimaVersaoDados = JSON.stringify(dados);
-    return true;
-  } catch (erro) {
-    dados = JSON.parse(ultimaVersaoDados);
-    mostrarMensagem("Não foi possível salvar. " + erro.message, true);
-    return false;
+async function requisitarApi(caminho, opcoes = {}) {
+  if (erroAoCarregarDados) {
+    throw new Error(erroAoCarregarDados);
   }
+
+  const configuracao = { ...opcoes, headers: { ...opcoes.headers } };
+  if (opcoes.body !== undefined) {
+    configuracao.headers["Content-Type"] = "application/json";
+    configuracao.body = JSON.stringify(opcoes.body);
+  }
+  const resposta = await fetch(API_BASE_URL + caminho, configuracao);
+  if (resposta.status === 204) {
+    if (!resposta.ok) {
+      throw new Error("A operação não foi concluída.");
+    }
+    return null;
+  }
+
+  const corpo = await resposta.json();
+  if (!resposta.ok) {
+    throw new Error(corpo.error || "Não foi possível concluir a operação.");
+  }
+  return corpo;
+}
+
+async function requisitarArquivoApi(caminho) {
+  if (erroAoCarregarDados) {
+    throw new Error(erroAoCarregarDados);
+  }
+  const resposta = await fetch(API_BASE_URL + caminho);
+  if (!resposta.ok) {
+    const corpo = await resposta.json();
+    throw new Error(corpo.error || "Não foi possível gerar o arquivo.");
+  }
+  return resposta.blob();
 }

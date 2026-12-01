@@ -1,13 +1,29 @@
 /* Tela index.html: indicadores do mês atual e atividades registradas. */
-function mostrarIndicadoresInicio() {
-  const mesAtual = obterDataAtual().slice(0, 7);
-  const vendasDoMes = dados.vendas.filter(function (venda) {
-    return venda.data.startsWith(mesAtual);
-  });
-  const totais = somarVendas(vendasDoMes);
-  document.getElementById("inicio-faturamento").textContent = formatarMoeda(totais.faturamento);
-  document.getElementById("inicio-lucro").textContent = formatarMoeda(totais.lucro);
-  document.getElementById("inicio-quantidade").textContent = formatarNumero(totais.quantidade);
+let respostaDashboard;
+
+function obterDashboard() {
+  if (!respostaDashboard) {
+    const mes = obterDataAtual().slice(0, 7);
+    respostaDashboard = requisitarApi("/api/dashboard?mes=" + encodeURIComponent(mes)).catch((erro) => {
+      respostaDashboard = null;
+      throw erro;
+    });
+  }
+  return respostaDashboard;
+}
+
+async function mostrarIndicadoresInicio() {
+  try {
+    const resultado = await obterDashboard();
+    document.getElementById("inicio-faturamento").textContent =
+      formatarMoeda(resultado.totais.faturamento);
+    document.getElementById("inicio-lucro").textContent =
+      formatarMoeda(resultado.totais.lucro);
+    document.getElementById("inicio-quantidade").textContent =
+      formatarNumero(resultado.totais.quantidade);
+  } catch (erro) {
+    mostrarMensagem("Não foi possível carregar os indicadores. " + erro.message, true);
+  }
   document.getElementById("inicio-receitas").textContent = dados.receitas.length;
 }
 
@@ -31,22 +47,16 @@ function mostrarAlertasInicio() {
   document.getElementById("inicio-alertas").innerHTML = alertas || '<p class="estado-vazio">Nenhum alerta de estoque.</p>';
 }
 
-function mostrarAtividadesInicio() {
-  const atividades = [];
-  for (const compra of dados.compras) {
-    atividades.push({ data: compra.data, texto: "Compra: " + compra.ingrediente + " — " + formatarNumero(compra.quantidade) + " " + compra.unidade });
-  }
-  for (const venda of dados.vendas) {
-    atividades.push({ data: venda.data, texto: "Venda: " + venda.produto + " — " + formatarNumero(venda.quantidade) + " unidade(s)" });
-  }
-  for (const receita of dados.receitas) {
-    atividades.push({ data: receita.dataAtualizacao, texto: "Receita atualizada: " + receita.nome });
-  }
-  for (const producao of dados.producoes) {
-    atividades.push({ data: producao.data, texto: "Produção: " + producao.receita + " — " + producao.lotes + " lote(s)" });
+async function mostrarAtividadesInicio() {
+  let atividades;
+  try {
+    atividades = (await obterDashboard()).atividades;
+  } catch (erro) {
+    mostrarMensagem("Não foi possível carregar as atividades. " + erro.message, true);
+    return;
   }
   let linhas = "";
-  for (const atividade of ordenarPorData(atividades).slice(0, 5)) {
+  for (const atividade of atividades) {
     linhas += `<div class="atividade"><p>${escaparHtml(atividade.texto)}</p><p class="nota">${formatarData(atividade.data)}</p></div>`;
   }
   document.getElementById("inicio-atividades").innerHTML = linhas || '<p class="estado-vazio">Nenhuma atividade registrada.</p>';
@@ -55,6 +65,8 @@ function mostrarAtividadesInicio() {
 document.getElementById("data-atual").textContent = new Date().toLocaleDateString("pt-BR", {
   weekday: "long", day: "numeric", month: "long", year: "numeric"
 });
-mostrarIndicadoresInicio();
-mostrarAlertasInicio();
-mostrarAtividadesInicio();
+dadosProntos.then(function () {
+  mostrarIndicadoresInicio();
+  mostrarAlertasInicio();
+  mostrarAtividadesInicio();
+});

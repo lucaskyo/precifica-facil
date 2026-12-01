@@ -1,6 +1,10 @@
 /* Tela compras.html: uma compra aumenta o estoque e atualiza o preço unitário. */
 const formularioCompra = document.getElementById("formulario-compra");
 const seletorIngredienteCompra = document.getElementById("compra-ingrediente");
+const COMPRAS_POR_PAGINA = 20;
+let paginaCompras = 1;
+let totalPaginasCompras = 1;
+let consultaCompras = 0;
 
 function mostrarUnidadeCompra() {
   const ingrediente = buscarIngrediente(seletorIngredienteCompra.value);
@@ -11,9 +15,25 @@ function mostrarUnidadeCompra() {
   document.getElementById("compra-unidade").textContent = texto;
 }
 
-function mostrarCompras() {
+async function mostrarCompras() {
+  const consulta = ++consultaCompras;
+  let resultado;
+  try {
+    resultado = await requisitarApi(
+      "/api/compras?pagina=" + paginaCompras + "&limite=" + COMPRAS_POR_PAGINA
+    );
+  } catch (erro) {
+    if (consulta === consultaCompras) {
+      mostrarMensagem("Não foi possível carregar as compras. " + erro.message, true);
+    }
+    return;
+  }
+  if (consulta !== consultaCompras) {
+    return;
+  }
+
   let linhas = "";
-  for (const compra of ordenarPorData(dados.compras)) {
+  for (const compra of resultado.items) {
     const precoUnitario = compra.precoTotal / compra.quantidade;
     linhas += `
       <tr>
@@ -25,6 +45,16 @@ function mostrarCompras() {
       </tr>`;
   }
   document.getElementById("tabela-compras").innerHTML = linhas || mostrarTabelaVazia(5, "Nenhuma compra registrada.");
+  totalPaginasCompras = resultado.totalPaginas;
+  const primeiraLinha = resultado.total === 0 ? 0 : (paginaCompras - 1) * COMPRAS_POR_PAGINA + 1;
+  const ultimaLinha = (paginaCompras - 1) * COMPRAS_POR_PAGINA + resultado.items.length;
+  document.getElementById("compras-contagem").textContent =
+    "Exibindo " + primeiraLinha + "–" + ultimaLinha + " de " + resultado.total + " compras";
+  document.getElementById("compras-pagina-atual").textContent =
+    paginaCompras + " / " + totalPaginasCompras;
+  document.getElementById("compras-pagina-anterior").disabled = paginaCompras === 1;
+  document.getElementById("compras-proxima-pagina").disabled =
+    paginaCompras === totalPaginasCompras;
 }
 
 async function registrarCompra(evento) {
@@ -38,19 +68,24 @@ async function registrarCompra(evento) {
     mostrarMensagem("Escolha um ingrediente e informe quantidade, preço e data válidos.", true);
     return;
   }
-  dados.compras.unshift({
-    data: data,
-    ingrediente: ingrediente.nome,
-    quantidade: quantidade,
-    unidade: ingrediente.unidade,
-    precoTotal: precoTotal
-  });
-  ingrediente.estoque = Number((ingrediente.estoque + quantidade).toFixed(6));
-  ingrediente.precoUnitario = precoTotal / quantidade;
-
-  if (!(await salvarDados())) {
+  let resultado;
+  try {
+    resultado = await requisitarApi("/api/compras", {
+      method: "POST",
+      body: {
+        ingredienteId: ingrediente.id,
+        data,
+        quantidade,
+        precoTotal
+      }
+    });
+  } catch (erro) {
+    mostrarMensagem("Não foi possível registrar a compra. " + erro.message, true);
     return;
   }
+  ingrediente.estoque = resultado.ingrediente.estoque;
+  ingrediente.precoUnitario = resultado.ingrediente.precoUnitario;
+  paginaCompras = 1;
   formularioCompra.reset();
   document.getElementById("compra-data").value = obterDataAtual();
   mostrarUnidadeCompra();
@@ -62,5 +97,20 @@ preencherIngredientes(seletorIngredienteCompra);
 document.getElementById("compra-data").value = obterDataAtual();
 seletorIngredienteCompra.addEventListener("change", mostrarUnidadeCompra);
 formularioCompra.addEventListener("submit", registrarCompra);
-mostrarUnidadeCompra();
-mostrarCompras();
+document.getElementById("compras-pagina-anterior").addEventListener("click", function () {
+  if (paginaCompras > 1) {
+    paginaCompras -= 1;
+    mostrarCompras();
+  }
+});
+document.getElementById("compras-proxima-pagina").addEventListener("click", function () {
+  if (paginaCompras < totalPaginasCompras) {
+    paginaCompras += 1;
+    mostrarCompras();
+  }
+});
+dadosProntos.then(function () {
+  preencherIngredientes(seletorIngredienteCompra);
+  mostrarUnidadeCompra();
+  mostrarCompras();
+});

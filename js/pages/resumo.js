@@ -1,40 +1,40 @@
 /* Tela resumo.html: os cartões, o gráfico e o ranking usam o mesmo mês. */
 const seletorMesResumo = document.getElementById("resumo-mes");
+let consultaResumo = 0;
 
-function preencherMesesResumo() {
-  const mesAtual = obterDataAtual().slice(0, 7);
-  const meses = [mesAtual];
-  for (const venda of dados.vendas) {
-    const mes = venda.data.slice(0, 7);
-    if (!meses.includes(mes)) {
-      meses.push(mes);
-    }
-  }
-  meses.sort().reverse();
-  for (const mes of meses) {
+function preencherMesesResumo(meses, mesSelecionado) {
+  const opcoes = new Set([obterDataAtual().slice(0, 7), ...meses]);
+  seletorMesResumo.replaceChildren();
+  for (const mes of [...opcoes].sort().reverse()) {
     const partes = mes.split("-");
     const data = new Date(Number(partes[0]), Number(partes[1]) - 1, 1);
     const rotulo = data.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
     seletorMesResumo.add(new Option(rotulo, mes));
   }
-  seletorMesResumo.value = mesAtual;
+  seletorMesResumo.value = mesSelecionado;
 }
 
-function mostrarGraficoSemanas(vendasDoMes) {
-  const partes = seletorMesResumo.value.split("-");
+function mostrarGraficoSemanas(dadosSemanas, mes) {
+  const partes = mes.split("-");
   const diasNoMes = new Date(Number(partes[0]), Number(partes[1]), 0).getDate();
   const semanas = [];
-  // Neste gráfico, cada semana é um intervalo de sete dias a partir do dia 1.
   for (let inicio = 1; inicio <= diasNoMes; inicio += 7) {
-    semanas.push({ inicio: inicio, fim: Math.min(inicio + 6, diasNoMes), faturamento: 0, custo: 0 });
+    semanas.push({
+      inicio,
+      fim: Math.min(inicio + 6, diasNoMes),
+      faturamento: 0,
+      custo: 0
+    });
   }
-  for (const venda of vendasDoMes) {
-    const dia = Number(venda.data.slice(8, 10));
-    const indiceSemana = Math.floor((dia - 1) / 7);
-    semanas[indiceSemana].faturamento += venda.total;
-    semanas[indiceSemana].custo += venda.custo;
+  for (const semana of dadosSemanas) {
+    const dadosSemana = semanas[semana.semana - 1];
+    if (dadosSemana) {
+      dadosSemana.faturamento = semana.faturamento;
+      dadosSemana.custo = semana.custo;
+    }
   }
-  let maiorValor = 1; // Evita um máximo igual a zero quando não há vendas.
+
+  let maiorValor = 1;
   for (const semana of semanas) {
     maiorValor = Math.max(maiorValor, semana.faturamento, semana.custo);
   }
@@ -57,18 +57,7 @@ function mostrarGraficoSemanas(vendasDoMes) {
   document.getElementById("grafico-semanas").innerHTML = grafico;
 }
 
-function mostrarRankingProdutos(vendasDoMes) {
-  const produtos = [];
-  for (const venda of vendasDoMes) {
-    let produto = produtos.find(function (item) { return item.nome === venda.produto; });
-    if (!produto) {
-      produto = { nome: venda.produto, quantidade: 0, faturamento: 0 };
-      produtos.push(produto);
-    }
-    produto.quantidade += venda.quantidade;
-    produto.faturamento += venda.total;
-  }
-  produtos.sort(function (primeiro, segundo) { return segundo.quantidade - primeiro.quantidade; });
+function mostrarRankingProdutos(produtos) {
   let linhas = "";
   for (let indice = 0; indice < Math.min(5, produtos.length); indice++) {
     const produto = produtos[indice];
@@ -79,22 +68,37 @@ function mostrarRankingProdutos(vendasDoMes) {
         <strong>${formatarMoeda(produto.faturamento)}</strong>
       </div>`;
   }
-  document.getElementById("ranking-produtos").innerHTML = linhas || '<p class="estado-vazio">Nenhuma venda registrada neste mês.</p>';
+  document.getElementById("ranking-produtos").innerHTML =
+    linhas || '<p class="estado-vazio">Nenhuma venda registrada neste mês.</p>';
 }
 
-function mostrarResumoMensal() {
-  const vendasDoMes = dados.vendas.filter(function (venda) {
-    return venda.data.startsWith(seletorMesResumo.value);
-  });
-  const totais = somarVendas(vendasDoMes);
-  document.getElementById("resumo-faturamento").textContent = formatarMoeda(totais.faturamento);
-  document.getElementById("resumo-custo").textContent = formatarMoeda(totais.custo);
-  document.getElementById("resumo-lucro").textContent = formatarMoeda(totais.lucro);
-  document.getElementById("resumo-quantidade").textContent = formatarNumero(totais.quantidade);
-  mostrarGraficoSemanas(vendasDoMes);
-  mostrarRankingProdutos(vendasDoMes);
+async function mostrarResumoMensal() {
+  const mes = seletorMesResumo.value || obterDataAtual().slice(0, 7);
+  const consulta = ++consultaResumo;
+  try {
+    const resumo = await requisitarApi(
+      "/api/vendas/resumo?mes=" + encodeURIComponent(mes)
+    );
+    if (consulta !== consultaResumo) {
+      return;
+    }
+    preencherMesesResumo(resumo.meses, mes);
+    document.getElementById("resumo-faturamento").textContent =
+      formatarMoeda(resumo.totais.faturamento);
+    document.getElementById("resumo-custo").textContent =
+      formatarMoeda(resumo.totais.custo);
+    document.getElementById("resumo-lucro").textContent =
+      formatarMoeda(resumo.totais.lucro);
+    document.getElementById("resumo-quantidade").textContent =
+      formatarNumero(resumo.totais.quantidade);
+    mostrarGraficoSemanas(resumo.semanas, mes);
+    mostrarRankingProdutos(resumo.produtos);
+  } catch (erro) {
+    if (consulta === consultaResumo) {
+      mostrarMensagem("Não foi possível carregar o resumo mensal. " + erro.message, true);
+    }
+  }
 }
 
-preencherMesesResumo();
 seletorMesResumo.addEventListener("change", mostrarResumoMensal);
-mostrarResumoMensal();
+dadosProntos.then(mostrarResumoMensal);

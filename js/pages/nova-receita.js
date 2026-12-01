@@ -128,21 +128,33 @@ async function salvarReceita(evento) {
     ingredientes: agruparIngredientes(ingredientesDaReceita),
     dataAtualizacao: obterDataAtual()
   };
+  let indiceReceita = -1;
   if (identificadorReceita) {
-    const indice = dados.receitas.findIndex(function (item) {
+    indiceReceita = dados.receitas.findIndex(function (item) {
       return item.id === identificadorReceita;
     });
-    if (indice === -1) {
+    if (indiceReceita === -1) {
       mostrarMensagem("Receita não encontrada. Volte para a lista de receitas.", true);
       return;
     }
-    dados.receitas[indice] = receita;
+  }
+
+  try {
+    await requisitarApi("/api/receitas", {
+      method: "POST",
+      body: receita
+    });
+  } catch (erro) {
+    mostrarMensagem("Não foi possível salvar a receita. " + erro.message, true);
+    return;
+  }
+
+  if (indiceReceita >= 0) {
+    dados.receitas[indiceReceita] = receita;
   } else {
     dados.receitas.unshift(receita);
   }
-  if (await salvarDados()) {
-    window.location.href = "receitas.html";
-  }
+  window.location.href = "receitas.html";
 }
 
 function iniciarFormularioReceita() {
@@ -180,4 +192,4 @@ listaIngredientesReceita.addEventListener("click", removerIngrediente);
 document.getElementById("receita-rendimento").addEventListener("input", function () { mostrarPrecificacao(); });
 document.getElementById("receita-preco").addEventListener("input", function () { mostrarPrecificacao(); });
 formularioReceita.addEventListener("submit", salvarReceita);
-iniciarFormularioReceita();
+dadosProntos.then(iniciarFormularioReceita);

@@ -95,7 +95,7 @@ To configure:
 6. Start the API with `npm run dev`.
 7. To remove all application data without deleting the tables, run `npm run reset -- --confirm=apagar-tudo`.
 
-The API exposes `/api/health`, `/api/data`, ingredient and recipe CRUD operations, and transactional purchase, production, and sales records.
+The API exposes `/api/health`, ingredient and recipe catalogs, and resource-specific transactional operations. Sales and purchases are queried with server-side pagination; monthly sales totals are aggregated in PostgreSQL. `PUT /api/data` is reserved for importing legacy browser data into an empty database.
 
 ---
 
@@ -189,4 +189,4 @@ Para configurar:
 6. Inicie a API com `npm run dev`.
 7. Para apagar todos os dados mantendo as tabelas, execute `npm run reset -- --confirm=apagar-tudo`.
 
-A API expõe `/api/health`, `/api/data`, CRUD de ingredientes e receitas e registros transacionais de compras, producoes e vendas.
+A API expõe `/api/health`, os catálogos de ingredientes e receitas e operações transacionais por recurso. Histórico de vendas e compras usam paginação no servidor; os totais mensais de vendas são agregados no PostgreSQL. `PUT /api/data` fica reservado à importação de dados legados do navegador para um banco vazio.

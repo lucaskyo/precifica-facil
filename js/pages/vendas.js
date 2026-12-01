@@ -7,10 +7,22 @@ function preencherPrecoVenda() {
   document.getElementById("venda-preco").value = receita ? receita.precoVenda : "";
 }
 
-function mostrarVendas() {
+async function mostrarVendas() {
+  const hoje = obterDataAtual();
+  let recentes;
+  let totaisHoje;
+  try {
+    [recentes, totaisHoje] = await Promise.all([
+      requisitarApi("/api/vendas?pagina=1&limite=6"),
+      requisitarApi("/api/vendas?pagina=1&limite=1&inicio=" + hoje + "&fim=" + hoje)
+    ]);
+  } catch (erro) {
+    mostrarMensagem("Não foi possível carregar as vendas. " + erro.message, true);
+    return;
+  }
+
   let linhas = "";
-  const ultimasVendas = ordenarPorData(dados.vendas).slice(0, 6);
-  for (const venda of ultimasVendas) {
+  for (const venda of recentes.items) {
     linhas += `
       <tr>
         <td>${formatarData(venda.data)}</td>
@@ -23,14 +35,13 @@ function mostrarVendas() {
   }
   document.getElementById("tabela-vendas").innerHTML = linhas || mostrarTabelaVazia(6, "Nenhuma venda registrada.");
 
-  const hoje = obterDataAtual();
-  const vendasHoje = dados.vendas.filter(function (venda) { return venda.data === hoje; });
-  const totais = somarVendas(vendasHoje);
-  // Sem vendas hoje, os indicadores mostram zero; não usam números fictícios.
-  document.getElementById("vendas-faturamento").textContent = formatarMoeda(totais.faturamento);
-  document.getElementById("vendas-custo").textContent = formatarMoeda(totais.custo);
-  document.getElementById("vendas-lucro").textContent = formatarMoeda(totais.lucro);
-  document.getElementById("vendas-margem").textContent = formatarPorcentagem(totais.margem);
+  const margem = totaisHoje.totais.faturamento > 0
+    ? totaisHoje.totais.lucro / totaisHoje.totais.faturamento * 100
+    : 0;
+  document.getElementById("vendas-faturamento").textContent = formatarMoeda(totaisHoje.totais.faturamento);
+  document.getElementById("vendas-custo").textContent = formatarMoeda(totaisHoje.totais.custo);
+  document.getElementById("vendas-lucro").textContent = formatarMoeda(totaisHoje.totais.lucro);
+  document.getElementById("vendas-margem").textContent = formatarPorcentagem(margem);
 }
 
 async function registrarVenda(evento) {
@@ -50,61 +61,41 @@ async function registrarVenda(evento) {
     mostrarMensagem("Os valores informados são muito grandes. Confira a venda.", true);
     return;
   }
-  dados.vendas.unshift({
-    data: data,
-    produto: receita.nome,
-    quantidade: quantidade,
-    precoUnitario: precoUnitario,
-    total: total,
-    custo: custo,
-    lucro: arredondarDinheiro(total - custo)
-  });
-  // O desconto de ingredientes acontece na Produção, evitando descontar duas vezes.
-  if (await salvarDados()) {
+  try {
+    const salvo = await requisitarApi("/api/vendas", {
+      method: "POST",
+      body: {
+        receitaId: receita.id,
+        data,
+        quantidade,
+        precoUnitario
+      }
+    });
     formularioVenda.reset();
     document.getElementById("venda-data").value = obterDataAtual();
     preencherPrecoVenda();
     mostrarVendas();
     mostrarMensagem("Venda registrada com sucesso!");
+  } catch (erro) {
+    mostrarMensagem("Não foi possível registrar a venda. " + erro.message, true);
   }
 }
 
-function prepararCelulaCsv(valor, protegerFormula = true) {
-  let texto = String(valor);
-  // Nomes que começam com sinais de fórmula devem continuar sendo texto no Excel.
-  if (protegerFormula && typeof valor === "string" && /^[\s]*[=+@-]/.test(texto)) {
-    texto = "'" + texto;
+async function exportarVendas() {
+  try {
+    const arquivo = await requisitarArquivoApi("/api/vendas/export");
+    const endereco = URL.createObjectURL(arquivo);
+    const link = document.createElement("a");
+    link.href = endereco;
+    link.download = "relatorio-vendas.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(endereco); }, 1000);
+    mostrarMensagem("Relatório exportado!");
+  } catch (erro) {
+    mostrarMensagem("Não foi possível exportar as vendas. " + erro.message, true);
   }
-  return '"' + texto.replaceAll('"', '""') + '"';
-}
-
-function exportarVendas() {
-  const linhas = [["Data", "Produto", "Quantidade", "Preço unitário", "Total", "Custo", "Lucro estimado"]];
-  for (const venda of ordenarPorData(dados.vendas)) {
-    linhas.push([
-      formatarData(venda.data), venda.produto, venda.quantidade,
-      venda.precoUnitario.toFixed(2).replace(".", ","),
-      venda.total.toFixed(2).replace(".", ","),
-      venda.custo.toFixed(2).replace(".", ","),
-      venda.lucro.toFixed(2).replace(".", ",")
-    ]);
-  }
-  const textoCsv = linhas.map(function (linha) {
-    return linha.map(function (valor, indice) {
-      return prepararCelulaCsv(valor, indice === 1);
-    }).join(";");
-  }).join("\r\n");
-  // A marca UTF-8 preserva acentos ao abrir o arquivo em uma planilha.
-  const arquivo = new Blob(["\uFEFF" + textoCsv], { type: "text/csv;charset=utf-8;" });
-  const endereco = URL.createObjectURL(arquivo);
-  const link = document.createElement("a");
-  link.href = endereco;
-  link.download = "relatorio-vendas.csv";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(function () { URL.revokeObjectURL(endereco); }, 1000);
-  mostrarMensagem("Relatório exportado!");
 }
 
 preencherReceitas(seletorReceitaVenda);
@@ -113,4 +104,8 @@ document.getElementById("venda-data").value = obterDataAtual();
 seletorReceitaVenda.addEventListener("change", preencherPrecoVenda);
 formularioVenda.addEventListener("submit", registrarVenda);
 document.getElementById("exportar-vendas").addEventListener("click", exportarVendas);
-mostrarVendas();
+dadosProntos.then(function () {
+  preencherReceitas(seletorReceitaVenda);
+  preencherPrecoVenda();
+  mostrarVendas();
+});

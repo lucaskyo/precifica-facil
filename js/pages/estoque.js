@@ -47,11 +47,17 @@ async function ajustarEstoque(evento) {
     mostrarMensagem("Escolha um ingrediente e informe uma quantidade igual ou maior que zero.", true);
     return;
   }
-  ingrediente.estoque = quantidade;
-  if (await salvarDados()) {
+  try {
+    await requisitarApi("/api/ingredientes/" + encodeURIComponent(ingrediente.id), {
+      method: "PUT",
+      body: { estoque: quantidade }
+    });
+    ingrediente.estoque = quantidade;
     mostrarEstoque();
     modalEstoque.close();
     mostrarMensagem("Estoque ajustado com sucesso!");
+  } catch (erro) {
+    mostrarMensagem("Não foi possível ajustar o estoque. " + erro.message, true);
   }
 }
 

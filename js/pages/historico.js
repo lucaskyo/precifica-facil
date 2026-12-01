@@ -1,89 +1,108 @@
 /* Tela historico.html: filtros, totais e paginação da lista de vendas. */
 const VENDAS_POR_PAGINA = 8;
 let paginaAtual = 1;
-let vendasFiltradas = [];
+let totalPaginasHistorico = 1;
+let ultimaConsulta = 0;
 const seletorProdutoHistorico = document.getElementById("historico-produto");
 
-function preencherProdutosHistorico() {
-  const nomes = [];
-  for (const venda of dados.vendas) {
-    if (!nomes.includes(venda.produto)) {
-      nomes.push(venda.produto);
-    }
-  }
-  seletorProdutoHistorico.add(new Option("Todos os produtos", ""));
-  for (const nome of nomes.sort()) {
+function preencherProdutosHistorico(nomes) {
+  const selecionado = seletorProdutoHistorico.value;
+  seletorProdutoHistorico.replaceChildren(new Option("Todos os produtos", ""));
+  for (const nome of nomes) {
     seletorProdutoHistorico.add(new Option(nome, nome));
   }
+  seletorProdutoHistorico.value = nomes.includes(selecionado) ? selecionado : "";
 }
 
-function aplicarFiltros() {
+async function mostrarHistorico() {
+  const consulta = ++ultimaConsulta;
+  const parametros = new URLSearchParams({
+    pagina: String(paginaAtual),
+    limite: String(VENDAS_POR_PAGINA)
+  });
   const inicio = document.getElementById("historico-inicio").value;
   const fim = document.getElementById("historico-fim").value;
   const produto = seletorProdutoHistorico.value;
-  if (inicio && fim && inicio > fim) {
-    mostrarMensagem("A data inicial deve ser anterior ou igual à data final.", true);
-    return;
+  if (inicio) parametros.set("inicio", inicio);
+  if (fim) parametros.set("fim", fim);
+  if (produto) parametros.set("produto", produto);
+
+  try {
+    const resultado = await requisitarApi("/api/vendas?" + parametros.toString());
+    if (consulta !== ultimaConsulta) {
+      return;
+    }
+    if (paginaAtual > resultado.totalPaginas) {
+      paginaAtual = resultado.totalPaginas;
+      mostrarHistorico();
+      return;
+    }
+    preencherProdutosHistorico(resultado.produtos);
+
+    let linhas = "";
+    for (const venda of resultado.items) {
+      linhas += `
+        <tr>
+          <td>${formatarData(venda.data)}</td>
+          <td><strong>${escaparHtml(venda.produto)}</strong></td>
+          <td>${formatarNumero(venda.quantidade)}</td>
+          <td>${formatarMoeda(venda.precoUnitario)}</td>
+          <td>${formatarMoeda(venda.total)}</td>
+          <td>${formatarMoeda(venda.custo)}</td>
+          <td class="${venda.lucro < 0 ? "texto-vermelho" : "texto-verde"}">${formatarMoeda(venda.lucro)}</td>
+        </tr>`;
+    }
+    document.getElementById("tabela-historico").innerHTML =
+      linhas || mostrarTabelaVazia(7, "Nenhuma venda encontrada para esse filtro.");
+
+    document.getElementById("historico-quantidade").textContent =
+      formatarNumero(resultado.totais.quantidade);
+    document.getElementById("historico-receita").textContent =
+      formatarMoeda(resultado.totais.faturamento);
+    document.getElementById("historico-custo").textContent =
+      formatarMoeda(resultado.totais.custo);
+    document.getElementById("historico-lucro").textContent =
+      formatarMoeda(resultado.totais.lucro);
+
+    const primeiraLinha = resultado.total === 0 ? 0 : (paginaAtual - 1) * VENDAS_POR_PAGINA + 1;
+    const ultimaLinha = (paginaAtual - 1) * VENDAS_POR_PAGINA + resultado.items.length;
+    totalPaginasHistorico = resultado.totalPaginas;
+    document.getElementById("historico-contagem").textContent =
+      "Exibindo " + primeiraLinha + "–" + ultimaLinha + " de " + resultado.total + " vendas";
+    document.getElementById("pagina-atual").textContent =
+      paginaAtual + " / " + resultado.totalPaginas;
+    document.getElementById("pagina-anterior").disabled = paginaAtual === 1;
+    document.getElementById("proxima-pagina").disabled =
+      paginaAtual === resultado.totalPaginas;
+  } catch (erro) {
+    if (consulta !== ultimaConsulta) {
+      return;
+    }
+    mostrarMensagem("Não foi possível carregar o histórico de vendas. " + erro.message, true);
   }
-  vendasFiltradas = ordenarPorData(dados.vendas).filter(function (venda) {
-    if (inicio && venda.data < inicio) { return false; }
-    if (fim && venda.data > fim) { return false; }
-    if (produto && venda.produto !== produto) { return false; }
-    return true;
-  });
-  paginaAtual = 1;
-  mostrarHistorico();
-}
-
-function mostrarHistorico() {
-  const inicio = (paginaAtual - 1) * VENDAS_POR_PAGINA;
-  const vendasPagina = vendasFiltradas.slice(inicio, inicio + VENDAS_POR_PAGINA);
-  let linhas = "";
-  for (const venda of vendasPagina) {
-    linhas += `
-      <tr>
-        <td>${formatarData(venda.data)}</td>
-        <td><strong>${escaparHtml(venda.produto)}</strong></td>
-        <td>${formatarNumero(venda.quantidade)}</td>
-        <td>${formatarMoeda(venda.precoUnitario)}</td>
-        <td>${formatarMoeda(venda.total)}</td>
-        <td>${formatarMoeda(venda.custo)}</td>
-        <td class="${venda.lucro < 0 ? "texto-vermelho" : "texto-verde"}">${formatarMoeda(venda.lucro)}</td>
-      </tr>`;
-  }
-  document.getElementById("tabela-historico").innerHTML = linhas || mostrarTabelaVazia(7, "Nenhuma venda encontrada para esse filtro.");
-
-  // Os totais consideram todas as páginas do filtro, não só as oito linhas visíveis.
-  const totais = somarVendas(vendasFiltradas);
-  document.getElementById("historico-quantidade").textContent = formatarNumero(totais.quantidade);
-  document.getElementById("historico-receita").textContent = formatarMoeda(totais.faturamento);
-  document.getElementById("historico-custo").textContent = formatarMoeda(totais.custo);
-  document.getElementById("historico-lucro").textContent = formatarMoeda(totais.lucro);
-
-  const totalPaginas = Math.max(1, Math.ceil(vendasFiltradas.length / VENDAS_POR_PAGINA));
-  const primeiraLinha = vendasFiltradas.length === 0 ? 0 : inicio + 1;
-  const ultimaLinha = inicio + vendasPagina.length;
-  document.getElementById("historico-contagem").textContent = "Exibindo " + primeiraLinha + "–" + ultimaLinha + " de " + vendasFiltradas.length + " vendas";
-  document.getElementById("pagina-atual").textContent = paginaAtual + " / " + totalPaginas;
-  document.getElementById("pagina-anterior").disabled = paginaAtual === 1;
-  document.getElementById("proxima-pagina").disabled = paginaAtual === totalPaginas;
 }
 
 document.getElementById("formulario-filtros").addEventListener("submit", function (evento) {
   evento.preventDefault();
-  aplicarFiltros();
+  const inicio = document.getElementById("historico-inicio").value;
+  const fim = document.getElementById("historico-fim").value;
+  if (inicio && fim && inicio > fim) {
+    mostrarMensagem("A data inicial deve ser anterior ou igual à data final.", true);
+    return;
+  }
+  paginaAtual = 1;
+  mostrarHistorico();
 });
 document.getElementById("pagina-anterior").addEventListener("click", function () {
   if (paginaAtual > 1) {
-    paginaAtual--;
+    paginaAtual -= 1;
     mostrarHistorico();
   }
 });
 document.getElementById("proxima-pagina").addEventListener("click", function () {
-  if (paginaAtual * VENDAS_POR_PAGINA < vendasFiltradas.length) {
-    paginaAtual++;
+  if (paginaAtual < totalPaginasHistorico) {
+    paginaAtual += 1;
     mostrarHistorico();
   }
 });
-preencherProdutosHistorico();
-aplicarFiltros();
+dadosProntos.then(mostrarHistorico);

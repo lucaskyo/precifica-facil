@@ -43,10 +43,16 @@ async function cadastrarIngrediente(evento) {
     mostrarMensagem("Preencha o nome, a marca e os valores do ingrediente.", true);
     return;
   }
-  dados.ingredientes.push(ingrediente);
-  if (!(await salvarDados())) {
+  try {
+    await requisitarApi("/api/ingredientes", {
+      method: "POST",
+      body: ingrediente
+    });
+  } catch (erro) {
+    mostrarMensagem("Não foi possível cadastrar o ingrediente. " + erro.message, true);
     return;
   }
+  dados.ingredientes.push(ingrediente);
   mostrarIngredientes();
   formularioIngrediente.reset();
   modalIngrediente.close();
