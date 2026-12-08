@@ -319,8 +319,9 @@ test("sales CSV is streamed in pages and escapes formula-like product names", as
     const response = await fetch(`${baseUrl}/api/vendas/export`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type"), /text\/csv/);
-    const csv = await response.text();
-    assert.ok(csv.startsWith("\uFEFF"));
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
+    const csv = new TextDecoder().decode(bytes.slice(3));
     assert.match(csv, /"'=SUM\(1,1\)"/);
     assert.match(csv, /15\/01\/2026/);
   });
